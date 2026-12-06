@@ -105,9 +105,9 @@ $('alignGroup').addEventListener('click', (e) => {
   if (a) { state.align = a; update(); }
 });
 // Preview zoom (screen pixels per printer dot), remembered separately.
-const ZOOM_KEY = 'cube-label-studio:zoom';
+const ZOOM_KEY = 'cube-label-studio:zoom2';
 const REAL_SIZE = 96 / 180; // CSS pixels are 1/96 in; the printer has 180 dots/in
-$('zoom').value = localStorage.getItem(ZOOM_KEY) || 1;
+$('zoom').value = localStorage.getItem(ZOOM_KEY) || 0.75;
 $('zoom').addEventListener('input', () => {
   localStorage.setItem(ZOOM_KEY, $('zoom').value);
   update(false);

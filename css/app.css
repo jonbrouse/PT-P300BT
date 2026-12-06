@@ -44,15 +44,15 @@ h1 { font-size: 18px; margin: 0; }
 
 main { max-width: 1100px; margin: 0 auto; padding: 20px 24px 48px; }
 
-.preview-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+.preview-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; }
 .preview-scroll {
-  overflow-x: auto; padding: 18px 8px; border-radius: 10px;
+  overflow-x: auto; padding: 10px 8px; border-radius: 8px;
   background: repeating-linear-gradient(45deg, transparent 0 10px, rgba(127,127,127,.06) 10px 20px);
   display: flex;
   align-items: center;
 }
 #preview { display: block; margin: 0 auto; image-rendering: pixelated; border-radius: 3px; box-shadow: var(--tape-shadow); }
-.preview-meta { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; color: var(--muted); font-size: 13px; gap: 12px; flex-wrap: wrap; }
+.preview-meta { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; color: var(--muted); font-size: 13px; gap: 12px; flex-wrap: wrap; }
 .zoom { display: flex; gap: 10px; align-items: center; }
 .zoom label { display: flex; gap: 8px; align-items: center; }
 .zoom output { min-width: 72px; }
