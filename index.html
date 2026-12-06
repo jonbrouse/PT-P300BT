@@ -32,7 +32,11 @@
     <div class="preview-scroll"><canvas id="preview" aria-label="Label preview"></canvas></div>
     <div class="preview-meta">
       <span id="meta"></span>
-      <label class="zoom">Zoom <input id="zoom" type="range" min="2" max="8" value="4"></label>
+      <span class="zoom">
+        <button id="zoomReal" class="btn ghost small" type="button" title="Show the label at roughly its printed size">Actual size</button>
+        <label>Zoom <input id="zoom" type="range" min="0.5" max="6" step="any" value="1"></label>
+        <output id="zoomOut"></output>
+      </span>
     </div>
     <ul id="warnings" class="warnings"></ul>
   </section>

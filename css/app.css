@@ -49,10 +49,14 @@ main { max-width: 1100px; margin: 0 auto; padding: 20px 24px 48px; }
   overflow-x: auto; padding: 18px 8px; border-radius: 10px;
   background: repeating-linear-gradient(45deg, transparent 0 10px, rgba(127,127,127,.06) 10px 20px);
   display: flex;
+  align-items: center;
 }
 #preview { display: block; margin: 0 auto; image-rendering: pixelated; border-radius: 3px; box-shadow: var(--tape-shadow); }
 .preview-meta { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; color: var(--muted); font-size: 13px; gap: 12px; flex-wrap: wrap; }
-.zoom { display: flex; gap: 8px; align-items: center; }
+.zoom { display: flex; gap: 10px; align-items: center; }
+.zoom label { display: flex; gap: 8px; align-items: center; }
+.zoom output { min-width: 72px; }
+.btn.small { padding: 4px 10px; font-size: 13px; font-weight: 500; }
 .warnings { margin: 8px 0 0; padding: 0; list-style: none; color: var(--warn); font-size: 13px; }
 .warnings li::before { content: "⚠ "; }
 
@@ -61,8 +65,10 @@ fieldset { background: var(--card); border: 1px solid var(--line); border-radius
 legend { font-weight: 600; padding: 0 6px; }
 .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
 .row > label { display: flex; align-items: center; gap: 6px; font-size: 14px; }
-.row > label.grow { flex: 1 1 140px; }
-.row > label.grow > select, .row > label.grow > input[type=number] { flex: 1; min-width: 0; }
+.row > label.grow { flex: 1 1 140px; min-width: 0; }
+.row > label.grow > select { width: 100%; text-overflow: ellipsis; }
+.row > label.grow > select { flex: 1; min-width: 0; }
+.row > label.grow > input[type=number] { flex: 1; min-width: 64px; }
 .row > label.grow > input[type=range] { flex: 1; min-width: 60px; }
 output { min-width: 38px; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
 

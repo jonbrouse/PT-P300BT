@@ -270,12 +270,19 @@ function repeat(b, n, guides) {
 }
 
 // Draw a bitmap on a canvas as it will look on tape.
-export function drawPreview(cv, bitmap, { tapeMm = 12, scale = 4, tapeColor = '#fdfdf8', inkColor = '#111' } = {}) {
+// zoom = on-screen CSS pixels per printer dot (may be fractional). The canvas
+// is drawn at a whole number of device pixels per dot and scaled by CSS, so
+// dots stay sharp at any zoom.
+export function drawPreview(cv, bitmap, { tapeMm = 12, zoom = 1, tapeColor = '#fdfdf8', inkColor = '#111' } = {}) {
   const tapeDots = Math.round(tapeMm / MM_PER_DOT);
   const lead = 6; // a little tape beyond the print area on each side
   const W = bitmap.width + lead * 2;
+  const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+  const scale = Math.max(1, Math.ceil(zoom * dpr));
   cv.width = W * scale;
   cv.height = tapeDots * scale;
+  cv.style.width = `${W * zoom}px`;
+  cv.style.height = `${tapeDots * zoom}px`;
   const ctx = cv.getContext('2d');
   ctx.fillStyle = tapeColor;
   ctx.fillRect(0, 0, cv.width, cv.height);

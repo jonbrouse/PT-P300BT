@@ -104,7 +104,19 @@ $('alignGroup').addEventListener('click', (e) => {
   const a = e.target.closest('[data-align]')?.dataset.align;
   if (a) { state.align = a; update(); }
 });
-$('zoom').addEventListener('input', () => update(false));
+// Preview zoom (screen pixels per printer dot), remembered separately.
+const ZOOM_KEY = 'cube-label-studio:zoom';
+const REAL_SIZE = 96 / 180; // CSS pixels are 1/96 in; the printer has 180 dots/in
+$('zoom').value = localStorage.getItem(ZOOM_KEY) || 1;
+$('zoom').addEventListener('input', () => {
+  localStorage.setItem(ZOOM_KEY, $('zoom').value);
+  update(false);
+});
+$('zoomReal').addEventListener('click', () => {
+  $('zoom').value = REAL_SIZE;
+  localStorage.setItem(ZOOM_KEY, REAL_SIZE);
+  update(false);
+});
 
 $('fontFile').addEventListener('change', async (e) => {
   const f = e.target.files[0];
@@ -197,7 +209,8 @@ function update(persist = true) {
   // Bundled fonts download on first use; re-render once they arrive.
   ensureFonts(state, state.text).then((loaded) => loaded && update(false));
   const zoom = num($('zoom').value);
-  drawPreview($('preview'), current.bitmap, { tapeMm: state.tapeMm, scale: zoom, ...tapeColors() });
+  drawPreview($('preview'), current.bitmap, { tapeMm: state.tapeMm, zoom, ...tapeColors() });
+  $('zoomOut').textContent = Math.abs(zoom - REAL_SIZE) < 0.01 ? 'actual size' : `${Math.round((zoom / REAL_SIZE) * 100)}%`;
   const i = current.info;
   const copies = state.copies > 1 ? ` · ${state.copies} copies = ${(i.totalMm / 10).toFixed(1)} cm` : '';
   $('meta').textContent = `Label ${(i.labelMm / 10).toFixed(1)} cm long${copies}${i.fontPx ? ` · text ${i.fontPx}px` : ''}`;
