@@ -3,7 +3,9 @@
 A free, open, no-install label designer for the **Brother PT-P300BT (P-touch Cube)**.
 It runs in your browser and prints straight to the printer over Bluetooth. No Brother app, driver, account or EULA is involved.
 
-- Multi-line text with any installed font, or load your own `.ttf`/`.otf`
+- Multi-line text with 8 bundled label-friendly fonts, any installed font, or your own `.ttf`/`.otf`
+- Symbol & emoji picker (230+ arrows, warning signs, electrical, kitchen, home…) with search
+- Emoji print as crisp black-and-white outlines (or shaded colour if you prefer)
 - Auto-fit text to the tape, or set the size yourself; bold, italic, alignment, line spacing, condensed or wide
 - Add a picture or logo (PNG/JPG/SVG) with dithering for photos
 - Border, white-on-black, fixed label length, side margins
@@ -45,6 +47,23 @@ Then open http://localhost:8000.
 | Linux | Pair with `bluetoothctl` (`pair`, `trust`). If the printer isn't listed, bind it with `sudo rfcomm bind 0 <MAC>` and pick `/dev/rfcomm0`. |
 | Android | Chrome 117+. Pair in Android Bluetooth settings first. |
 
+## Fonts
+
+The PT-P300BT has no built-in fonts; every label is drawn by the app and sent as dots. These open-licence (SIL OFL) fonts ship in `fonts/` and load only when used:
+
+| Font | Good for |
+| --- | --- |
+| Atkinson Hyperlegible (default) | Most legible at 3–9 mm text height |
+| Archivo Black | Very heavy text that reads from across a room |
+| Oswald, Roboto Condensed | Long text on short labels |
+| Bebas Neue | All-caps headings (breaker panels, bins) |
+| JetBrains Mono | Cables, serial numbers, IP addresses (0/O and 1/l are distinct) |
+| Silkscreen | Pixel font that stays sharp at very small sizes |
+| Caveat | Handwritten look for jars and gifts |
+| Noto Sans Symbols 1 & 2, Noto Emoji | Symbol and emoji fallback for every font above |
+
+To add another font, drop a `.woff2` in `fonts/` and add an entry to `BUNDLED` in `js/fonts.js` (or use **Load font…** for a one-off).
+
 ## How it works
 
 | File | Purpose |
@@ -52,6 +71,8 @@ Then open http://localhost:8000.
 | `js/protocol.js` | Brother raster protocol: commands, PackBits compression, 32-byte status parsing, print job flow. No browser dependencies. |
 | `js/transport.js` | Web Serial over Bluetooth RFCOMM (Serial Port Profile). |
 | `js/render.js` | Text and images to a 1-bit bitmap, plus the preview. |
+| `js/fonts.js` | Bundled font registry and lazy loading. |
+| `js/symbols.js` | Symbol picker catalogue. |
 | `js/app.js` | UI. |
 
 The print head has 128 dots at 180 dpi; on 12 mm tape the middle 64 dots (≈9 mm) are printable. A job is:

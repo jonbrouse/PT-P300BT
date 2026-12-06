@@ -1,6 +1,8 @@
 import { Printer, MM_PER_DOT, printableDots } from './protocol.js';
 import { renderLabel, drawPreview, DEFAULTS } from './render.js';
 import { SerialTransport, serialSupported } from './transport.js';
+import { BUNDLED, registerBundledFonts, ensureFonts } from './fonts.js';
+import { SYMBOLS } from './symbols.js';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'cube-label-studio:v1';
@@ -35,20 +37,25 @@ function fontInstalled(name) {
 }
 function fillFonts(extra) {
   const sel = $('font');
-  const opts = [
-    ['sans-serif', 'Sans-serif (default)'], ['serif', 'Serif'], ['monospace', 'Monospace'],
-    ...CANDIDATE_FONTS.filter(fontInstalled).map((f) => [f, f]),
-    ...(extra || []).map((f) => [f, `${f} (loaded)`]),
+  const groups = [
+    ['Included with this app', BUNDLED.map((f) => [f.family, `${f.family} (${f.note})`])],
+    ['On this computer', [['sans-serif', 'Sans-serif'], ['serif', 'Serif'], ['monospace', 'Monospace'],
+      ...CANDIDATE_FONTS.filter(fontInstalled).map((f) => [f, f])]],
   ];
+  if (extra?.length) groups.push(['Loaded from file', extra.map((f) => [f, f])]);
   sel.innerHTML = '';
-  for (const [v, label] of opts) {
-    const o = document.createElement('option');
-    o.value = v;
-    o.textContent = label;
-    o.style.fontFamily = v;
-    sel.append(o);
+  for (const [label, opts] of groups) {
+    const g = document.createElement('optgroup');
+    g.label = label;
+    for (const [v, text] of opts) {
+      const o = document.createElement('option');
+      o.value = v;
+      o.textContent = text;
+      g.append(o);
+    }
+    sel.append(g);
   }
-  if (![...sel.options].some((o) => o.value === state.font)) state.font = 'sans-serif';
+  if (![...sel.options].some((o) => o.value === state.font)) state.font = DEFAULTS.font;
   sel.value = state.font;
 }
 const loadedFonts = [];
@@ -67,7 +74,7 @@ const bindings = {
   lineSpacing: ['value', num], stretch: ['value', num], border: ['checked', Boolean], invert: ['checked', Boolean],
   imagePos: ['value', String], imageScale: ['value', num], imageDither: ['checked', Boolean],
   imageInvert: ['checked', Boolean], imageThreshold: ['value', num], copies: ['value', num],
-  cutGuides: ['checked', Boolean], font: ['value', String],
+  cutGuides: ['checked', Boolean], font: ['value', String], emojiStyle: ['value', String],
 };
 function syncControls() {
   for (const [id, [prop]] of Object.entries(bindings)) $(id)[prop] = state[id];
@@ -134,10 +141,61 @@ $('imageFile').addEventListener('change', (e) => {
 });
 $('imageClear').addEventListener('click', () => { state.image = null; update(); });
 
+// --------------------------------------------------------- symbol picker ---
+let symCategory = Object.keys(SYMBOLS)[0];
+let caret = null; // textarea selection to restore when inserting
+$('text').addEventListener('blur', () => { caret = [$('text').selectionStart, $('text').selectionEnd]; });
+
+function fillSymbols() {
+  const q = $('symSearch').value.trim().toLowerCase();
+  $('symTabs').innerHTML = '';
+  for (const cat of Object.keys(SYMBOLS)) {
+    const b = document.createElement('button');
+    b.className = 'tog';
+    b.textContent = cat;
+    b.setAttribute('aria-pressed', !q && cat === symCategory);
+    b.onclick = () => { symCategory = cat; $('symSearch').value = ''; fillSymbols(); };
+    $('symTabs').append(b);
+  }
+  const list = q
+    ? Object.values(SYMBOLS).flat().filter(([c, k], i, all) => k.includes(q) && all.findIndex((x) => x[0] === c) === i)
+    : SYMBOLS[symCategory];
+  $('symGrid').innerHTML = '';
+  for (const [ch, name] of list) {
+    const b = document.createElement('button');
+    b.className = 'sym';
+    b.textContent = ch;
+    b.title = name;
+    b.setAttribute('aria-label', name);
+    b.onclick = () => insertSymbol(ch);
+    $('symGrid').append(b);
+  }
+  if (!list.length) $('symGrid').textContent = 'No matches.';
+}
+function insertSymbol(ch) {
+  const t = $('text');
+  const [a, b] = caret || [t.value.length, t.value.length];
+  t.setRangeText(ch, a, b, 'end');
+  caret = [t.selectionStart, t.selectionEnd];
+  state.text = t.value;
+  update();
+}
+$('symbolsBtn').addEventListener('click', () => {
+  if (!caret) caret = [$('text').value.length, $('text').value.length];
+  fillSymbols();
+  $('symbols').showModal();
+  $('symSearch').focus();
+});
+$('symSearch').addEventListener('input', fillSymbols);
+$('symClose').addEventListener('click', () => $('symbols').close());
+$('symbols').addEventListener('click', (e) => { if (e.target === $('symbols')) $('symbols').close(); });
+
 // --------------------------------------------------------------- render ---
 function update(persist = true) {
   syncControls();
   current = renderLabel(state);
+  // Bundled fonts download on first use; re-render once they arrive.
+  ensureFonts(state, state.text).then((loaded) => loaded && update(false));
   const zoom = num($('zoom').value);
   drawPreview($('preview'), current.bitmap, { tapeMm: state.tapeMm, scale: zoom, ...tapeColors() });
   const i = current.info;
@@ -277,7 +335,8 @@ if (!serialSupported() || !window.isSecureContext) {
   $('connectBtn').disabled = true;
   $('connectBtn').title = 'Web Serial is not available in this browser';
 }
+registerBundledFonts();
 fillFonts();
-await document.fonts.ready;
+await ensureFonts(state, state.text);
 update(false);
 log(serialSupported() ? 'Ready. Click "Connect printer" to pair with your PT-P300BT.' : 'Web Serial unavailable: preview only.');

@@ -50,6 +50,15 @@
         </label>
       </div>
       <div class="row">
+        <button id="symbolsBtn" class="btn ghost" type="button">★ Symbols &amp; emoji…</button>
+        <label class="grow">Emoji
+          <select id="emojiStyle">
+            <option value="mono">Black &amp; white (crisp)</option>
+            <option value="color">Colour, shaded</option>
+          </select>
+        </label>
+      </div>
+      <div class="row">
         <div class="seg" role="group" aria-label="Style">
           <button id="bold" class="tog" aria-pressed="false"><b>B</b></button>
           <button id="italic" class="tog" aria-pressed="false"><i>I</i></button>
@@ -145,6 +154,17 @@
     <p>If the printer isn't listed, make sure it's paired and that the Brother app on your phone isn't connected to it. Only one device can talk to it at a time.</p>
   </details>
 </main>
+
+<dialog id="symbols" aria-labelledby="symTitle">
+  <div class="dlg-head">
+    <h2 id="symTitle">Symbols &amp; emoji</h2>
+    <input id="symSearch" type="search" placeholder="Search, e.g. arrow, hot, plug" aria-label="Search symbols">
+    <button id="symClose" class="btn ghost" type="button">Done</button>
+  </div>
+  <div id="symTabs" class="sym-tabs" role="group" aria-label="Categories"></div>
+  <div id="symGrid" class="sym-grid"></div>
+  <p class="hint">Click to insert at the cursor. You can keep clicking to add several.</p>
+</dialog>
 
 <script type="module" src="js/app.js"></script>
 </body>

@@ -103,3 +103,26 @@ summary { cursor: pointer; font-weight: 600; }
 kbd, code { font-family: ui-monospace, monospace; font-size: .9em; background: var(--bg); padding: 1px 5px; border-radius: 4px; border: 1px solid var(--line); }
 fieldset.print { grid-column: 1 / -1; }
 fieldset.print .row { margin-top: 12px; }
+
+/* Symbol picker */
+dialog#symbols {
+  width: min(680px, 94vw); max-height: 86vh; border: 1px solid var(--line); border-radius: 16px;
+  background: var(--card); color: var(--ink); padding: 18px; box-shadow: 0 24px 60px rgba(0,0,0,.25);
+}
+dialog#symbols::backdrop { background: rgba(0,0,0,.35); }
+.dlg-head { display: flex; gap: 10px; align-items: center; }
+.dlg-head h2 { font-size: 17px; margin: 0; white-space: nowrap; }
+.dlg-head input { flex: 1; min-width: 0; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; }
+.sym-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 10px; }
+.sym-tabs .tog { border: 1px solid var(--line); border-radius: 999px; font-size: 13px; padding: 4px 10px; }
+.sym-tabs .tog + .tog { border-left: 1px solid var(--line); }
+.sym-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px;
+  max-height: 46vh; overflow: auto; padding: 2px;
+  font-family: "Noto Emoji", "Noto Sans Symbols 2", "Noto Sans Symbols", sans-serif;
+}
+.sym {
+  font: inherit; font-size: 24px; height: 48px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--bg); color: var(--ink); cursor: pointer;
+}
+.sym:hover { border-color: var(--accent); }

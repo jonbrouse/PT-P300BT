@@ -1,12 +1,34 @@
 // Turns a label description into a 1-bit bitmap the printer understands.
 import { MM_PER_DOT, printableDots } from './protocol.js';
+import { SYMBOL_FAMILIES, EMOJI_MONO, EMOJI_COLOR_STACK } from './fonts.js';
 
 const GENERIC = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui']);
 const mmToDots = (mm) => Math.round((Number(mm) || 0) / MM_PER_DOT);
 
-function cssFont(o, px) {
-  const fam = GENERIC.has(o.font) ? o.font : `"${o.font.replace(/"/g, '')}", sans-serif`;
-  return `${o.italic ? 'italic ' : ''}${o.bold ? 'bold ' : ''}${px}px ${fam}`;
+const SYMBOL_STACK = SYMBOL_FAMILIES.map((f) => `"${f}"`).join(', ');
+
+// kind: 'text' | 'emoji-mono' | 'emoji-color'
+function cssFont(o, px, kind = 'text') {
+  const style = `${o.italic ? 'italic ' : ''}${o.bold ? 'bold ' : ''}`;
+  if (kind === 'emoji-mono') return `${style}${px}px "${EMOJI_MONO.family}", ${SYMBOL_STACK}, sans-serif`;
+  if (kind === 'emoji-color') return `${px}px ${EMOJI_COLOR_STACK}`;
+  const main = GENERIC.has(o.font) ? o.font : `"${o.font.replace(/"/g, '')}"`;
+  return `${style}${px}px ${main}, ${SYMBOL_STACK}, sans-serif`;
+}
+
+// Split a line into runs of plain text and emoji (by grapheme cluster).
+const EMOJI_RE = /\p{Emoji_Presentation}|\uFE0F|\p{Emoji_Modifier}|\u200D/u;
+const segmenter = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('en', { granularity: 'grapheme' }) : null;
+export function splitRuns(line) {
+  const graphemes = segmenter ? [...segmenter.segment(line)].map((g) => g.segment) : [...line];
+  const runs = [];
+  for (const g of graphemes) {
+    const emoji = EMOJI_RE.test(g) && /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(g);
+    const last = runs[runs.length - 1];
+    if (last && last.emoji === emoji) last.text += g;
+    else runs.push({ text: g, emoji });
+  }
+  return runs;
 }
 
 function canvas(w, h) {
@@ -50,65 +72,75 @@ function toBits(ctx, w, h, { threshold = 128, dither = false, invert = false } =
 }
 
 // --- text -----------------------------------------------------------------
-function measureLines(ctx, lines) {
+function layoutLines(ctx, o, lines, px) {
+  const emojiKind = o.emojiStyle === 'color' ? 'emoji-color' : 'emoji-mono';
   let asc = 0, desc = 0, width = 0;
-  const widths = [];
-  for (const l of lines) {
-    const m = ctx.measureText(l || ' ');
-    asc = Math.max(asc, m.actualBoundingBoxAscent);
-    desc = Math.max(desc, m.actualBoundingBoxDescent);
-    const w = Math.max(m.width, m.actualBoundingBoxLeft + m.actualBoundingBoxRight);
-    widths.push(w);
+  const laid = lines.map((l) => {
+    const runs = splitRuns(l || ' ').map((r) => {
+      ctx.font = cssFont(o, px, r.emoji ? emojiKind : 'text');
+      const m = ctx.measureText(r.text);
+      if (r.text.trim()) {
+        asc = Math.max(asc, m.actualBoundingBoxAscent);
+        desc = Math.max(desc, m.actualBoundingBoxDescent);
+      }
+      return { ...r, font: ctx.font, kind: r.emoji ? emojiKind : 'text', w: m.width, left: m.actualBoundingBoxLeft, right: m.actualBoundingBoxRight };
+    });
+    let w = runs.reduce((s2, r) => s2 + r.w, 0);
+    // Include ink that overhangs the advance box (italics, some symbols).
+    const first = runs[0], last = runs[runs.length - 1];
+    const lead = Math.max(0, first.left);
+    w = Math.max(w + lead, w - last.w + last.right + lead);
     width = Math.max(width, w);
-  }
+    return { runs, w, lead };
+  });
   if (asc + desc === 0) {
-    // Whitespace-only text: fall back to the font's own box.
+    ctx.font = cssFont(o, px);
     const m = ctx.measureText('Hg');
     asc = m.actualBoundingBoxAscent;
     desc = m.actualBoundingBoxDescent;
   }
-  return { asc, desc, width, widths };
+  const pitch = (asc + desc) * o.lineSpacing;
+  return { laid, asc, desc, width, px, pitch, height: pitch * (lines.length - 1) + asc + desc };
 }
 
-function blockMetrics(ctx, o, lines, px) {
-  ctx.font = cssFont(o, px);
-  const m = measureLines(ctx, lines);
-  const pitch = (m.asc + m.desc) * o.lineSpacing;
-  return { ...m, px, pitch, height: pitch * (lines.length - 1) + m.asc + m.desc };
-}
-
-// Returns the text rendered to a canvas exactly `avail` dots tall (or null).
+// Returns the text rendered to canvases exactly `avail` dots tall (or null).
+// Colour emoji go to a separate layer so they can be dithered.
 function renderText(o, avail) {
-  const lines = o.text.replace(/\r/g, '').split('\n');
   if (!o.text.trim()) return null;
+  const lines = o.text.replace(/\r/g, '').split('\n');
   const probe = canvas(1, 1).ctx;
 
   let px;
   if (o.fontSize === 'auto' || !o.fontSize) {
-    const ref = blockMetrics(probe, o, lines, 100);
-    px = Math.floor((100 * avail) / ref.height);
-    // Nudge down until the real (non-linear, hinted) metrics fit.
-    while (px > 4 && blockMetrics(probe, o, lines, px).height > avail) px--;
+    const ref = layoutLines(probe, o, lines, 100);
+    px = Math.max(4, Math.floor((100 * avail) / ref.height));
+    while (px > 4 && layoutLines(probe, o, lines, px).height > avail) px--;
   } else {
     px = Number(o.fontSize);
   }
-  const m = blockMetrics(probe, o, lines, px);
+  const m = layoutLines(probe, o, lines, px);
   const stretch = (Number(o.stretch) || 100) / 100;
   const w = Math.ceil(m.width * stretch) + 2;
-  const { c, ctx } = canvas(w, avail);
-  ctx.font = cssFont(o, px);
-  ctx.textBaseline = 'alphabetic';
+  const main = canvas(w, avail);
+  let color = null;
   const top = Math.round((avail - m.height) / 2);
-  lines.forEach((l, i) => {
-    const lw = m.widths[i] * stretch;
-    const x = o.align === 'center' ? (w - lw) / 2 : o.align === 'right' ? w - lw - 1 : 1;
-    ctx.save();
-    ctx.translate(x, top + m.asc + i * m.pitch);
-    ctx.scale(stretch, 1);
-    ctx.fillText(l, 0, 0);
-    ctx.restore();
+  m.laid.forEach((line, i) => {
+    const lw = line.w * stretch;
+    let x = (o.align === 'center' ? (w - lw) / 2 : o.align === 'right' ? w - lw - 1 : 1) + line.lead * stretch;
+    for (const r of line.runs) {
+      if (r.kind === 'emoji-color' && !color) color = canvas(w, avail);
+      const ctx = r.kind === 'emoji-color' ? color.ctx : main.ctx;
+      ctx.save();
+      ctx.font = r.font;
+      ctx.textBaseline = 'alphabetic';
+      ctx.translate(x, top + m.asc + i * m.pitch);
+      ctx.scale(stretch, 1);
+      ctx.fillText(r.text, 0, 0);
+      ctx.restore();
+      x += r.w * stretch;
+    }
   });
-  return { c, w, h: avail, px, overflow: m.height > avail + 0.5 };
+  return { c: main.c, color: color?.c, w, h: avail, px, overflow: m.height > avail + 0.5 };
 }
 
 // --- image ----------------------------------------------------------------
@@ -127,7 +159,8 @@ function renderImage(o, avail) {
 // --- whole label ------------------------------------------------------------
 export const DEFAULTS = {
   text: 'Hello!',
-  font: 'sans-serif',
+  font: 'Atkinson Hyperlegible',
+  emojiStyle: 'mono',
   bold: true,
   italic: false,
   align: 'center',
@@ -182,6 +215,10 @@ export function renderLabel(opts) {
     const pb = toBits(p.c.getContext('2d'), p.w, p.h, isImg
       ? { threshold: o.imageThreshold, dither: o.imageDither, invert: o.imageInvert }
       : { threshold: 128 });
+    if (p.color) {
+      const eb = toBits(p.color.getContext('2d'), p.w, p.h, { threshold: 128, dither: true });
+      for (let i = 0; i < pb.length; i++) pb[i] |= eb[i];
+    }
     for (let yy = 0; yy < p.h; yy++) {
       for (let xx = 0; xx < p.w; xx++) {
         const X = x + xx, Y = inset + yy;

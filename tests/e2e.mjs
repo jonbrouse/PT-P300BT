@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const shots = process.argv[2];
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.cjs': 'text/javascript' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.cjs': 'text/javascript', '.woff2': 'font/woff2' };
 const server = createServer(async (req, res) => {
   try {
     const p = join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname.replace(/\/$/, '/index.html')));
@@ -100,6 +100,61 @@ await page.setInputFiles('#imageFile', { name: 'dot.svg', mimeType: 'image/svg+x
 await page.waitForSelector('#imageOpts:not([hidden])');
 await page.waitForTimeout(200);
 if (shots) await page.screenshot({ path: `${shots}/03-picture.png`, fullPage: true });
+
+// Symbol picker + bundled fonts + emoji styles.
+await page.$eval('#imageClear', (b) => b.click()); // full-page screenshots can shift layout mid-click
+if (!(await page.$eval('#imageOpts', (e) => e.hidden))) fail('picture was not removed');
+await page.click('#border');
+await page.fill('#text', 'Hot ');
+await page.focus('#text');
+await page.press('#text', 'End');
+await page.click('#symbolsBtn');
+await page.fill('#symSearch', 'chili');
+await page.waitForTimeout(300);
+if (shots) await page.screenshot({ path: `${shots}/04-picker-search.png` });
+await page.click('#symGrid .sym');
+await page.fill('#symSearch', '');
+await page.dispatchEvent('#symSearch', 'input');
+await page.click('#symTabs button:has-text("Electrical")');
+await page.waitForTimeout(400);
+if (shots) await page.screenshot({ path: `${shots}/05-picker.png` });
+await page.click('#symGrid .sym[title="power on off"]');
+await page.click('#symClose');
+const txt = await page.inputValue('#text');
+if (txt !== 'Hot 🌶⏻') fail(`picker inserted wrong text: ${JSON.stringify(txt)}`);
+
+await page.fill('#text', 'Sauce 🌶 ★\n⚠ ⏚ 🔌 →');
+await page.dispatchEvent('#text', 'input');
+await page.waitForFunction(() => document.fonts.check('16px "Noto Emoji"', '🌶') && document.fonts.check('16px "Noto Sans Symbols 2"', '⏚'));
+await page.waitForTimeout(300);
+if (shots) await page.locator('.preview-card').screenshot({ path: `${shots}/06-emoji-mono.png` });
+// Every symbol should actually produce ink (no blank boxes / missing glyphs).
+const blank = await page.evaluate(async () => {
+  const { renderLabel } = await import('/js/render.js');
+  const { SYMBOLS } = await import('/js/symbols.js');
+  const all = [...new Set(Object.values(SYMBOLS).flat().map((x) => x[0]))];
+  await Promise.all(['Noto Emoji', 'Noto Sans Symbols 2', 'Noto Sans Symbols', 'Atkinson Hyperlegible'].map((f) => document.fonts.load(`16px "${f}"`, all.join(''))));
+  const out = [];
+  for (const ch of all) {
+    const { single } = renderLabel({ text: ch, padMm: 0, font: 'Atkinson Hyperlegible' });
+    if (single.bits.reduce((a, b) => a + b, 0) < 20) out.push(ch);
+  }
+  return out;
+});
+if (blank.length) fail(`symbols with no ink: ${blank.join(' ')}`);
+await page.selectOption('#emojiStyle', 'color');
+await page.waitForTimeout(300);
+if (shots) await page.locator('.preview-card').screenshot({ path: `${shots}/07-emoji-color.png` });
+for (const f of ['Oswald', 'Silkscreen', 'Caveat']) {
+  await page.selectOption('#font', f);
+  await page.waitForFunction((f) => document.fonts.check(`bold 16px "${f}"`), f);
+}
+await page.selectOption('#emojiStyle', 'mono');
+await page.selectOption('#font', 'Bebas Neue');
+await page.fill('#text', 'Garage ⚡ 20A\nBreaker 7');
+await page.dispatchEvent('#text', 'input');
+await page.waitForTimeout(500);
+if (shots) await page.locator('.preview-card').screenshot({ path: `${shots}/08-bebas.png` });
 
 console.log(r.log.trim());
 if (errors.length) fail(`page errors: ${errors.join(' | ')}`);
